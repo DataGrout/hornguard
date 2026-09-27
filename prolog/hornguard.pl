@@ -392,11 +392,11 @@ hg_policy_term(File, author_defines(Ind, Kind), pol(B, Ps, Os0, Al, Tr), pol(B, 
     hg_policy_check(hg_indicator_term(Ind), File, author_defines(Ind, Kind)),
     hg_policy_check(Kind == facts, File, author_defines(Ind, Kind)),
     hg_add_author_defines(facts(Ind), Os0, Os).
+hg_policy_term(File, Term, _, _) :-
+    throw(error(domain_error(hornguard_policy_term, Term), context(File, _))).
 
 hg_add_author_defines(Entry, Os0, [author_defines([Entry|L0])|Os1]) :-
     (   selectchk(author_defines(L0), Os0, Os1) -> true ; L0 = [], Os1 = Os0 ).
-hg_policy_term(File, Term, _, _) :-
-    throw(error(domain_error(hornguard_policy_term, Term), context(File, _))).
 
 hg_policy_check(Goal, _, _) :- call(Goal), !.
 hg_policy_check(_, File, What) :-
