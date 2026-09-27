@@ -220,14 +220,18 @@ option(defer_unknown(true)).
 allow(customer_tier/2).
 trust(lookup_price/3, none).
 trust(with_tenant/2, with_tenant(?, 0)).
-author_defines(attribute/3).      % a host table authors add clauses to
+author_defines(attribute/3, facts). % a host table authors add rows to
+author_defines(note/1).             % a predicate authors may define outright
 ```
 
 `author_defines` is for a host predicate that authors legitimately add
-clauses to, a fact table in a fact store, say. Its head is permitted where a
-trusted or allowed predicate's head would be refused as shadowing, and the
-clause body is walked like any other. Calls to it follow its own `allow` or
-`trust` line. It may never name a pinned or control indicator.
+clauses to. Its head is permitted where a trusted or allowed predicate's head
+would be refused as shadowing, and the clause body is walked like any other.
+With `facts`, only a fact may carry the head: that is the shape of a fact
+store, where authors add rows and the host owns every rule that reads them,
+and a rule under such a head is refused as `head(facts_only)`. Calls to the
+predicate follow its own `allow` or `trust` line either way. It may never name
+a pinned or control indicator.
 
 ```prolog
 ?- hornguard_load_policy('/etc/myhost/policy.pl').

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `author_defines(Name/Arity, facts)`: the facts-only form. A host's fact tables are predicates authors add rows to while the host owns every rule that reads them, and the plain form could not say that: it admitted a rule under `attribute/3` that the host would then refuse to compile. Declared `facts`, a fact under the head is admitted and a rule is refused as `shadowing`, `head(facts_only)`. The plain form keeps its meaning for predicates authors may define outright. One mutant guards the distinction.
+
 ## 0.1.1 — 2026-09-24
 
 - Fix: `pack_install/1` failed on the 0.1.0 archive. SWI's pack manager runs `make`, `make check` and `make install` when the pack root carries a Makefile, and the Makefile's default target was the whole suite, which needs the engines and the Rust toolchain. `make` and `make install` are no-ops now; `make check` loads the pack; the suite is `make test` as before. No change to the judge, the profiles or the worker.

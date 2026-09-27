@@ -262,12 +262,30 @@ test(a_program_mixing_both_is_judged_clause_by_clause,
      [true(V = refused(_, shadowing, head(trusted)))]) :-
     hornguard_admit_program([ attribute(a, b, c), (lookup_price(_, _, 0) :- true) ], V).
 
-test(the_option_reaches_the_judge_as_one_list, [true(memberchk(author_defines(L), Os)), true(msort(L, [attribute/3, note/1]))]) :-
+% facts only: a fact table authors add rows to, whose rules are the host's.
+test(a_fact_under_a_facts_only_table_is_admitted, [true(V == admit)]) :-
+    hornguard_admit_clause(relation(acme, supplies, widgets), V).
+
+test(a_fact_written_with_a_true_body_is_still_a_fact, [true(V == admit)]) :-
+    hornguard_admit_clause((relation(acme, supplies, widgets) :- true), V).
+
+test(a_rule_under_a_facts_only_table_is_refused_as_such,
+     [true(V = refused(_, shadowing, head(facts_only)))]) :-
+    hornguard_admit_clause((relation(E, supplies, W) :- attribute(E, makes, W)), V).
+
+test(a_program_with_such_a_rule_is_refused, [true(V = refused(_, shadowing, head(facts_only)))]) :-
+    hornguard_admit_program([ relation(a, b, c), (relation(X, b, Y) :- relation(Y, b, X)) ], V).
+
+test(the_option_reaches_the_judge_as_one_list, [true(memberchk(author_defines(L), Os)), true(msort(L, [facts(relation/3), attribute/3, note/1]))]) :-
     hornguard_policy(policy(_, _, Os, _, _)).
 
 :- end_tests(author_defines).
 
 :- begin_tests(policy_errors, [cleanup(load(host))]).
+
+test(author_defines_with_an_unknown_kind_is_a_load_error,
+     [throws(error(domain_error(hornguard_policy, author_defines(rows/2, rules)), _))]) :-
+    load(bad_author_defines_kind).
 
 test(author_defines_of_pinned_is_a_load_error,
      [throws(error(permission_error(author_defines, pinned(process), shell/1), _))]) :-

@@ -6,6 +6,8 @@ backend(swi).
 profiles([iso, prologue]).
 option(defer_unknown(true)).
 trust(attribute/3, none).
+trust(relation/3, none).
 trust(lookup_price/3, none).
 author_defines(attribute/3).
+author_defines(relation/3, facts).
 author_defines(note/1).

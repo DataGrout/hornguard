@@ -218,7 +218,7 @@ oracle policy. `Class` is one of:
 `unsupported(What)`, `unstratified(Members, Head-Callee)`,
 `floundering(NegatedGoal)`, `evaluable(Name/Arity)`, `cyclic_term`,
 `term_depth`. `head(Why)` is one of `control`, `pinned(Class)`,
-`profile(Name)`, `trusted`, `qualified`. A pinned rule nested
+`profile(Name)`, `trusted`, `facts_only`, `qualified`. A pinned rule nested
 inside a meta-argument carries `+ depth(N)`: benign code rarely buries a
 pinned goal three meta-arguments deep.
 
@@ -307,7 +307,8 @@ option(defer_unknown(true)).
 allow(customer_tier/2).                  % sandboxed space, body-judged at storage
 trust(lookup_price/3, none).             % host-defined, not walked
 trust(with_tenant/2, with_tenant(?, 0)). % host meta-predicate, spec required
-author_defines(attribute/3).             % host table authors add clauses to
+author_defines(attribute/3, facts).      % host table authors add rows to
+author_defines(note/1).                  % predicate authors may define outright
 % unpin(reflection).
 ```
 
@@ -320,7 +321,10 @@ predicate that authors legitimately add clauses to, such as the fact tables of
 a fact store, would otherwise have every author fact refused as a shadow of
 the trusted definition. Declared, its head is permitted, the clause body is
 walked as any other, and calls to it still follow its `allow` or `trust` line.
-It may never name a pinned or control indicator. Load errors (an allow or
+Declared `facts`, only a fact may carry the head, which is the shape of a fact
+store: authors add rows, the host owns the rules that read them, and a rule
+under the head is refused as `head(facts_only)`. It may never name a pinned or
+control indicator. Load errors (an allow or
 author_defines of a pinned indicator, a mismatched trust spec, an
 unknown profile, option or pinned class, an unrecognised term) leave the
 previous policy and the pins exactly as they were: the whole file is validated

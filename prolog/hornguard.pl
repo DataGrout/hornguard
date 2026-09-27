@@ -311,11 +311,17 @@ hornguard_profiles(Names) :-
 %                                     meta_predicate-style term of the same
 %                                     name and arity
 %     * author_defines(Name/Arity)    a host predicate authors may add
-%                                     clauses to, such as a fact table: a
-%                                     permitted head, with the clause body
-%                                     walked as any other. Calls to it follow
-%                                     its allow or trust declaration. Never a
-%                                     pinned or control indicator.
+%                                     clauses to: a permitted head, with the
+%                                     clause body walked as any other. Calls
+%                                     to it follow its allow or trust
+%                                     declaration. Never a pinned or control
+%                                     indicator.
+%     * author_defines(Name/Arity, facts)
+%                                     the same, for facts only: a fact table
+%                                     authors add rows to while the host
+%                                     owns every rule that reads it. A rule
+%                                     under the head is refused as
+%                                     head(facts_only).
 %     * unpin(Class)                  reopen a pinned class. Logged as a
 %                                     warning at load, every time.
 %
@@ -381,8 +387,14 @@ hg_policy_term(File, trust(Ind, Spec), pol(B, Ps, Os, Al, Tr), pol(B, Ps, Os, Al
 %   so the judge and every host that forwards policy options see one term.
 hg_policy_term(File, author_defines(Ind), pol(B, Ps, Os0, Al, Tr), pol(B, Ps, Os, Al, Tr)) :- !,
     hg_policy_check(hg_indicator_term(Ind), File, author_defines(Ind)),
-    (   selectchk(author_defines(L0), Os0, Os1) -> true ; L0 = [], Os1 = Os0 ),
-    Os = [author_defines([Ind|L0])|Os1].
+    hg_add_author_defines(Ind, Os0, Os).
+hg_policy_term(File, author_defines(Ind, Kind), pol(B, Ps, Os0, Al, Tr), pol(B, Ps, Os, Al, Tr)) :- !,
+    hg_policy_check(hg_indicator_term(Ind), File, author_defines(Ind, Kind)),
+    hg_policy_check(Kind == facts, File, author_defines(Ind, Kind)),
+    hg_add_author_defines(facts(Ind), Os0, Os).
+
+hg_add_author_defines(Entry, Os0, [author_defines([Entry|L0])|Os1]) :-
+    (   selectchk(author_defines(L0), Os0, Os1) -> true ; L0 = [], Os1 = Os0 ).
 hg_policy_term(File, Term, _, _) :-
     throw(error(domain_error(hornguard_policy_term, Term), context(File, _))).
 
@@ -392,7 +404,10 @@ hg_policy_check(_, File, What) :-
 
 hg_policy_option(strict_negation(B)) :- hg_bool(B).
 hg_policy_option(defer_unknown(B)) :- hg_bool(B).
-hg_policy_option(author_defines(L)) :- is_list(L), maplist(hg_indicator_term, L).
+hg_policy_option(author_defines(L)) :- is_list(L), maplist(hg_author_entry, L).
+
+hg_author_entry(facts(Ind)) :- !, hg_indicator_term(Ind).
+hg_author_entry(Ind) :- hg_indicator_term(Ind).
 
 hg_bool(true).
 hg_bool(false).
@@ -402,8 +417,8 @@ hg_indicator_term(N/A) :- atom(N), integer(A), A >= 0.
 hg_trust_spec_ok(_, none) :- !.
 hg_trust_spec_ok(N/A, Spec) :- callable(Spec), functor(Spec, N, A).
 
-hg_check_author_defines(Inds, Unpins, File) :-
-    forall(member(Ind, Inds),
+hg_check_author_defines(Entries, Unpins, File) :-
+    forall(( member(E, Entries), ( E = facts(Ind) -> true ; Ind = E ) ),
            (   ( hg_pinned(C, Ind) ; hg_unpinned(C, Ind) ),
                \+ memberchk(C, Unpins)
            ->  throw(error(permission_error(author_defines, pinned(C), Ind),
@@ -860,11 +875,12 @@ hg_clause((?- _), _, _) :- !,
 hg_clause((_ --> _), _, _) :- !,
     throw(hg_refused(permission_error(modify, static_procedure, (-->)/2), benign_miss, unsupported(dcg))).
 hg_clause((Head :- Body), Ctx0, Needs) :- !,
-    hg_head(Head, Ctx0),
+    ( Body == true -> Kind = fact ; Kind = rule ),
+    hg_head(Head, Kind, Ctx0),
     hg_allow_head_in_body(Head, Ctx0, Ctx),
     hg_goal(Body, 0, Ctx, [], Needs).
 hg_clause(Head, Ctx, []) :-
-    hg_head(Head, Ctx).
+    hg_head(Head, fact, Ctx).
 
 %   A clause may call its own head: recursion is the normal shape of a rule.
 %   Any other sandboxed predicate has to arrive through the allow/1 option,
@@ -878,12 +894,12 @@ hg_allow_head_in_body(Head, ctx(B, P, Allow, Trust, D, Df, Au), ctx(B, P, [Ind|A
 %   trusts. The trusted case is the one that is easy to miss: the host's
 %   definition is the one whose body is never walked, so a clause in
 %   sandboxed space with that head would stand in for it.
-hg_head(Var, _) :-
+hg_head(Var, _, _) :-
     var(Var), !,
     throw(hg_refused(instantiation_error, shadowing, unbound_head)).
-hg_head(_:_, _) :- !,
+hg_head(_:_, _, _) :- !,
     throw(hg_refused(permission_error(modify, static_procedure, (:)/2), shadowing, head(qualified))).
-hg_head(Head, Ctx) :-
+hg_head(Head, Kind, Ctx) :-
     callable(Head), !,
     functor(Head, Name, Arity),
     Ind = Name/Arity,
@@ -891,15 +907,17 @@ hg_head(Head, Ctx) :-
     ->  throw(hg_refused(permission_error(modify, static_procedure, Ind), shadowing, head(control)))
     ;   hg_pinned(Class, Ind)
     ->  throw(hg_refused(permission_error(modify, static_procedure, Ind), shadowing, head(pinned(Class))))
-    ;   hg_author_defines(Ind, Ctx)
+    ;   hg_author_defines(Ind, Kind, Ctx)
     ->  true
+    ;   hg_author_facts_only(Ind, Ctx)
+    ->  throw(hg_refused(permission_error(modify, static_procedure, Ind), shadowing, head(facts_only)))
     ;   hg_trusted(Ind, Ctx, _)
     ->  throw(hg_refused(permission_error(modify, static_procedure, Ind), shadowing, head(trusted)))
     ;   hg_allow(Profile, Ind), \+ hg_defining(Profile, Ctx)
     ->  throw(hg_refused(permission_error(modify, static_procedure, Ind), shadowing, head(profile(Profile))))
     ;   true
     ).
-hg_head(Head, _) :-
+hg_head(Head, _, _) :-
     throw(hg_refused(type_error(callable, Head), benign_miss, not_callable)).
 
 %   A host judging the program that *is* a profile (a battery's clauses,
@@ -914,8 +932,16 @@ hg_defining(Profile, ctx(_, _, _, _, _, Defining, _)) :-
 %   body is walked like any other. Calls to it are governed by the
 %   predicate's own allow or trust declaration, as before. Pinned and
 %   control indicators are refused at policy load, never here.
-hg_author_defines(Ind, ctx(_, _, _, _, _, _, Authors)) :-
-    memberchk(Ind, Authors).
+%   Declared plain, any clause may carry the head; declared `facts`, only
+%   a fact may, which is the shape of a fact store: authors add rows, the
+%   host owns the rules that read them.
+hg_author_defines(Ind, _, ctx(_, _, _, _, _, _, Authors)) :-
+    memberchk(Ind, Authors), !.
+hg_author_defines(Ind, fact, ctx(_, _, _, _, _, _, Authors)) :-
+    memberchk(facts(Ind), Authors).
+
+hg_author_facts_only(Ind, ctx(_, _, _, _, _, _, Authors)) :-
+    memberchk(facts(Ind), Authors).
 
 hg_control_indicator((',')/2).
 hg_control_indicator((;)/2).
