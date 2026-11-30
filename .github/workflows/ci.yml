@@ -71,7 +71,12 @@ jobs:
   # cross-engine reader fixtures run on these jobs and not above.
   suite:
     name: suite (swi ${{ matrix.swi }})
-    runs-on: ubuntu-latest
+    # Pinned: the PPA publishes for a release some time after GitHub moves
+    # ubuntu-latest onto it. On 26.04 the PPA had no packages yet, so apt
+    # installed the distribution's own 9.2.9 instead and "stable" quietly
+    # tested that build (which segfaults in the attestation). Move this when
+    # the PPA ships for the newer release.
+    runs-on: ubuntu-24.04
     # The development branch is early warning, not a gate: a crash or a
     # changed builtin there is reported, and the attested and stable jobs
     # decide whether main is green. The first devel run found an engine
@@ -92,6 +97,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y swi-prolog-nox
           swipl --version
+          # The PPA's builds carry "ppa" in the version; anything else is the
+          # distribution's package, which this job does not exist to test.
+          dpkg-query -W -f='${Version}\n' swi-prolog-nox | grep -q ppa \
+            || { echo "swi-prolog-nox did not come from ppa:swi-prolog/${{ matrix.swi }}"; exit 1; }
 
       # Both engines are optional: the reader-agreement fixtures run against
       # an engine when it is on PATH and skip it otherwise. A third-party
