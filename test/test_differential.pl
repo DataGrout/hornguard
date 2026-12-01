@@ -54,10 +54,10 @@ test(every_refusal_of_a_sandbox_safe_predicate_is_explained, [true(Unexplained =
         )
     ).
 
-test(undecided_are_only_closure_arity, [true(Other == [])]) :-
+test(undecided_are_accepted, [true(Other == [])]) :-
     ensure_report, report(R),
     include(of_kind(undecided), R, Und),
-    findall(Ind-D, ( member(_-Ind-D, Und), D \== closure_arity_above_2 ), Other).
+    findall(Ind-D, ( member(_-Ind-D, Und), \+ accepted_undecided_detail(D) ), Other).
 
 %   The committed profile is generated against one engine version and its
 %   header records which. On that version, regenerating must reproduce it. On
