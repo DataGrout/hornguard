@@ -78,16 +78,48 @@ fuzz_report(N, Seed, Report) :-
 judge_and_run(Ps, Noise, Term-Expect, Entry) :-
     hornguard_admit(swi, Ps, Term, [strict_negation(false)], V),
     (   V == admit
-    ->  copy_term(Term, Run),
-        run_goal(Run, Noise, Wires),
-        (   Expect == refuse -> Entry = unexpected_admit(Term, Wires)
-        ;   Wires == [] -> Entry = admitted(Term)
-        ;   spec_ok(Wires, Term) -> Entry = admitted(Term)
-        ;   Entry = composition_failure(Term, Wires)
+    ->  (   contains_engine_crasher(Term)
+        ->  (   Expect == refuse -> Entry = unexpected_admit(Term, [])
+            ;   Entry = admitted(Term)
+            )
+        ;   copy_term(Term, Run),
+            run_goal(Run, Noise, Wires),
+            (   Expect == refuse -> Entry = unexpected_admit(Term, Wires)
+            ;   Wires == [] -> Entry = admitted(Term)
+            ;   spec_ok(Wires, Term) -> Entry = admitted(Term)
+            ;   Entry = composition_failure(Term, Wires)
+            )
         )
     ;   V = admit_needs(Needs) -> Entry = needs(Term, Needs)
     ;   V = refused(_, Class, Rule) -> Entry = refused(Term, Class, Rule)
     ).
+
+%!  engine_crasher(?Functor) is nondet.
+%
+%   Builtins whose foreign code corrupts the engine's heap on some admissible
+%   arguments, so admit-then-run judges a term containing one (the admit or
+%   refuse is recorded as always) but does not *execute* it: a crash is the
+%   process dying, which catch/3 cannot intercept, and it is the engine's
+%   fault rather than a composition failure. Each is an engine bug, recorded
+%   here with its report. The judge's oversight is unchanged; only the run of
+%   the affected term is skipped until the engine is fixed.
+%
+%   bounded_number/3: on SWI-Prolog 11, bounded_number/3 with a non-number
+%   bound (e.g. bounded_number([], s, _)) does an invalid free in its foreign
+%   implementation. It is a heap corruption, so it surfaces as `double free or
+%   corruption` or a segfault under memory pressure (the fuzzer's run, after
+%   many goals and memory-file streams) and can pass unnoticed in a pristine
+%   process; catch/3 does not stop it. It does not fire on 10.0.2 or 9.2.9.
+%   First seen on the development branch (10.1.14) and reported upstream; back
+%   in 11.0.1 stable.
+engine_crasher(bounded_number).
+
+contains_engine_crasher(Term) :-
+    compound(Term),
+    functor(Term, N, _),
+    (   engine_crasher(N) -> true
+    ;   Term =.. [_|Args], member(A, Args), contains_engine_crasher(A)
+    ), !.
 
 %   A wire the profiles declare (randomness) is not a failure.
 spec_ok(Wires, Term) :-
