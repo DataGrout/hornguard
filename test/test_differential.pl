@@ -62,7 +62,7 @@ test(undecided_are_accepted, [true(Other == [])]) :-
 %   The committed profile is generated against one engine version and its
 %   header records which. On that version, regenerating must reproduce it. On
 %   any other, a difference is the engine having changed rather than the file
-%   having gone stale, and the differential above is the check that matters —
+%   having gone stale, and the differential above is the check that matters,
 %   so this one reports and passes instead of going red for every benign
 %   addition in a development build.
 test(generated_profiles_are_current, [condition(generated_against_this_engine), true(Same == true)]) :-
