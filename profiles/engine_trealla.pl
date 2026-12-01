@@ -317,7 +317,6 @@ engine(trealla, split_string/4).
 engine(trealla, statistics/0).
 engine(trealla, statistics/2).
 engine(trealla, stream_property/2).
-engine(trealla, string/1).
 engine(trealla, string_codes/2).
 engine(trealla, string_concat/3).
 engine(trealla, string_length/2).
