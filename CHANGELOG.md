@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2 — 2026-12-01
 
 - `author_defines(Name/Arity, facts)`: the facts-only form. A host's fact tables are predicates authors add rows to while the host owns every rule that reads them, and the plain form could not say that: it admitted a rule under `attribute/3` that the host would then refuse to compile. Declared `facts`, a fact under the head is admitted and a rule is refused as `shadowing`, `head(facts_only)`. The plain form keeps its meaning for predicates authors may define outright. One mutant guards the distinction.
 - CI: `ubuntu-latest` moved to Ubuntu 26.04 before `ppa:swi-prolog/stable` published for it, so the PPA suite jobs installed the distribution's `swi-prolog-nox` 9.2.9 — which the attestation segfaults on — and the devel job found no package at all. The suite jobs are pinned to `ubuntu-24.04`, and the install step fails when the installed package did not come from the PPA, so a silent downgrade is a red step rather than a green run against the wrong engine. Move the pin when the PPA ships for the newer release.
