@@ -2,7 +2,8 @@
           [ differential/0,
             differential/1,             % +Profiles
             differential_report/2,      % +Profiles, -Report
-            all_profiles/1              % -Profiles
+            all_profiles/1,             % -Profiles
+            accepted_undecided_detail/1 % ?Detail
           ]).
 
 %% Enumeration differential against SWI-Prolog's library(sandbox).
@@ -111,7 +112,10 @@ classify(M, N/A, Profiles, Kind, Detail) :-
     ;   hornguard_admit(swi, Profiles, G, HV),
         sandbox_verdict(M:G, SV),
         kind(HV, SV, Kind),
-        Detail = hg(HV)-sb(SV)
+        (   Kind == undecided, accepted_undecided(N/A, D)
+        ->  Detail = D
+        ;   Detail = hg(HV)-sb(SV)
+        )
     ).
 
 kind(admit, safe, agree_admit) :- !.
@@ -153,3 +157,26 @@ fill_arg(2, _, (=)) :- !.
 %   something both judges would accept. Mark it and report as undecided.
 fill_arg(K, _, '$hg_unfillable') :- integer(K), K > 2, !.
 fill_arg(_, A, A).
+
+%!  accepted_undecided(?Indicator, ?Detail) is nondet.
+%
+%   A reviewed hg-admit / sandbox-undecided disagreement. The sandbox does
+%   not *refuse* these (that would be a hole_candidate); it abstains once the
+%   probe leaves an argument unbound, so Hornguard admitting them is engine
+%   drift, not a hole. Each carries a named Detail, the way a closure of
+%   arity above 2 carries closure_arity_above_2, so the differential test can
+%   pass it instead of going red.
+%
+%   throw/1: SWI 11's library(sandbox) replaced safe_primitive(throw(_)) with
+%   safe_primitive(throw(Ball)) :- safe_ball(Ball). With the differential's
+%   unbound ball, safe_ball/1 raises an instantiation_error, so the sandbox
+%   verdict is `undecided` where SWI =< 10 answered `safe`. Hornguard admits
+%   throw/1 (profiles/iso.pl), and the sandbox does not refuse it.
+accepted_undecided(throw/1, throw_ball_unbound).
+
+%!  accepted_undecided_detail(?Detail) is nondet.
+%
+%   The undecided-disagreement diagnoses the differential test accepts. A
+%   disagreement with any other detail still fails the test.
+accepted_undecided_detail(closure_arity_above_2).
+accepted_undecided_detail(Detail) :- accepted_undecided(_, Detail).

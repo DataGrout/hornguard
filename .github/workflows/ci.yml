@@ -9,6 +9,14 @@ on:
     # months before it reaches a stable release a host is running.
     - cron: '0 6 * * 1'
 
+# SWI reads a source file in the locale's encoding, and the runners default to a
+# C/POSIX locale, under which the valid UTF-8 in some comments (em dashes and the
+# like) is an "Illegal multibyte Sequence" warning on every load. A UTF-8 locale
+# lets the reader take the files as written.
+env:
+  LANG: C.UTF-8
+  LC_ALL: C.UTF-8
+
 jobs:
   # The version the profiles were attested on, and a supported version in
   # its own right: 9.2.9 is what a distribution's stable package and many
